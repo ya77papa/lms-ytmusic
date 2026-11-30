@@ -1,17 +1,17 @@
 <?xml version="1.0"?>
 <extensions>
   <details>
-    <title lang="EN">YouTube Music for LMS</title>
+    <title lang="EN">YouTube Music for LMS (ya77papa fork)</title>
   </details>
   <plugins>
-    <plugin name="YouTubeMusic" version="1.5.2" minTarget="9.0" maxTarget="*">
+    <plugin name="YouTubeMusic" version="1.5.2.1" minTarget="9.0" maxTarget="*">
       <title lang="EN">YouTube Music</title>
-      <desc lang="EN">Browse, search, and stream YouTube Music to your Squeezebox players.</desc>
-      <changes lang="EN">Full playlists (100+ tracks), Go to artist/album, section header fixes, alphabetical library sort.</changes>
-      <creator>schmij97</creator>
+      <desc lang="EN">Browse, search, and stream YouTube Music to your Squeezebox players. Fork of schmij97/lms-ytmusic.</desc>
+      <changes lang="EN">Fix radio not restarting for 5 min / getting stuck after an empty radio response; fix prefetch and urgent download corrupting the same file (tracks skipping at 0:00-0:01); proxy listens on localhost only.</changes>
+      <creator>schmij97, ya77papa</creator>
       <category>musicservices</category>
-      <url>https://github.com/schmij97/lms-ytmusic/releases/download/v1.5.2/YouTubeMusic-1.5.2.zip</url>
-      <sha>bef7a3bbd81c88283ba1b7523e13a8161e52f039</sha>
+      <url>https://raw.githubusercontent.com/ya77papa/lms-ytmusic/main/releases/YouTubeMusic-1.5.2.1.zip</url>
+      <sha>7a2185549a9f1e5e7e352e4a8c443a0b6f8fe182</sha>
     </plugin>
   </plugins>
 </extensions>

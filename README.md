@@ -1,5 +1,15 @@
 # YouTube Music for Lyrion Music Server (LMS)
 
+> **ya77papa fork.** Install by adding this repository URL in LMS → Settings → Plugins → Additional Repositories:
+> `https://raw.githubusercontent.com/ya77papa/lms-ytmusic/main/repo.xml`
+> (remove the upstream schmij97 repository URL first).
+>
+> Changes vs upstream 1.5.2 — **1.5.2.1**:
+> - Radio: no more 5-minute lock after a radio start; the flag no longer gets stuck when YouTube returns no radio tracks.
+> - Streaming: the background prefetch and the "urgent" download can no longer write the same `.part` file at once (caused tracks to jump 0:00 → 0:01 and skip).
+> - The local proxy listens on 127.0.0.1 only.
+
+
 Browse, search, and stream YouTube Music to your Squeezebox players through
 Lyrion Music Server (formerly Logitech Media Server).
 

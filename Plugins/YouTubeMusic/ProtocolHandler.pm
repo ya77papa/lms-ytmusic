@@ -17,6 +17,7 @@ use warnings;
 use base qw(Slim::Player::Protocols::HTTP);
 
 use Scalar::Util       qw(blessed);
+use Time::HiRes        ();
 
 use Slim::Utils::Log;
 use Slim::Utils::Prefs;
@@ -375,13 +376,18 @@ sub _start_radio {
     my ($client, $video_id) = @_;
     return unless $client && $video_id;
 
-    # Don't trigger radio if already running for this client
+    # Don't start radio twice for the SAME seed track within a short window
+    # (prefetch fires several times per track change). A different seed track,
+    # or the same one after 60s, always starts a new radio.
     my $client_id = $client->id // '';
-    if ($_radio_active{$client_id}) {
-        $log->debug("Radio already active for $client_id, skipping");
+    my $active    = $_radio_active{$client_id};
+    if (ref $active eq 'HASH'
+        && $active->{vid} eq $video_id
+        && Time::HiRes::time() - $active->{ts} < 60) {
+        $log->debug("Radio already requested for $video_id on $client_id, skipping");
         return;
     }
-    $_radio_active{$client_id} = 1;
+    $_radio_active{$client_id} = { vid => $video_id, ts => Time::HiRes::time() };
 
     $log->info("Starting radio from videoId: $video_id");
     $log->info("Radio client: " . ($client->id // "unknown") . " name: " . ($client->name // "unknown"));
@@ -390,6 +396,7 @@ sub _start_radio {
         my $data = shift;
         unless ($data && ref $data eq 'ARRAY' && @$data) {
             $log->warn("Radio returned no tracks for $video_id");
+            delete $_radio_active{$client_id};
             return;
         }
 
@@ -397,6 +404,7 @@ sub _start_radio {
         my @tracks = grep { $_->{videoId} && $_->{videoId} ne $video_id } @$data;
         unless (@tracks) {
             $log->warn("Radio returned no new tracks for $video_id");
+            delete $_radio_active{$client_id};
             return;
         }
 
@@ -418,12 +426,6 @@ sub _start_radio {
         }
         # Re-run prefetch now that queue has tracks
         _prefetch_with_client($client);
-        # Reset radio flag after a delay so radio can fire again
-        # when the added tracks eventually run out
-        Slim::Utils::Timers::setTimer(
-            $client, Time::HiRes::time() + 300,
-            sub { delete $_radio_active{$client_id}; }
-        );
     });
 }
 

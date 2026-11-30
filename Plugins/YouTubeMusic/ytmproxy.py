@@ -1596,6 +1596,7 @@ _prefetch_started = set()
 _prefetch_lock = threading.Lock()
 _prefetch_semaphore = threading.Semaphore(2)  # Max 2 concurrent prefetch downloads
 _urgent_running = set()  # videos being urgently streamed (bypass semaphore)
+_prefetch_running = set()  # videos a normal prefetch is actively downloading
 
 def _prefetch_paths(video_id):
     os.makedirs(PREFETCH_DIR, exist_ok=True)
@@ -1641,6 +1642,11 @@ def _urgent_stream_worker(video_id):
     if os.path.exists(done_path) and os.path.getsize(done_path) > 0:
         return  # already done by normal prefetch that beat us here
     with _prefetch_lock:
+        # Never write the same .part file from two downloads at once: if the
+        # normal prefetch is already downloading this track, just let it finish.
+        if video_id in _prefetch_running or video_id in _urgent_running:
+            logging.warning("URGENT_STREAM %s skipped - download already running", video_id)
+            return
         _urgent_running.add(video_id)
     t0 = time.time()
     logging.warning("URGENT_STREAM %s starting (bypassing semaphore)", video_id)
@@ -1671,9 +1677,12 @@ def _prefetch_worker(video_id):
         with _prefetch_lock:
             if video_id in _urgent_running:
                 logging.warning("PREFETCH skip %s — urgent stream already running", video_id)
+                _prefetch_started.discard(video_id)
                 return
-        if os.path.exists(done_path) and os.path.getsize(done_path) > 0:
-            return  # urgent stream completed while we waited for semaphore
+            if os.path.exists(done_path) and os.path.getsize(done_path) > 0:
+                _prefetch_started.discard(video_id)
+                return  # urgent stream completed while we waited for semaphore
+            _prefetch_running.add(video_id)
         t0 = time.time()
         logging.warning("PREFETCH_TIMING %s started", video_id)
         try:
@@ -1699,6 +1708,7 @@ def _prefetch_worker(video_id):
                 pass
         finally:
             with _prefetch_lock:
+                _prefetch_running.discard(video_id)
                 _prefetch_started.discard(video_id)
 def start_prefetch(video_id):
     _, done_path = _prefetch_paths(video_id)
@@ -3095,7 +3105,7 @@ if __name__ == "__main__":
     ap.add_argument("--log-file",      default="", help="Path to log file (default: BIN_DIR/ytmproxy.log)")
     ap.add_argument("--no-node-worker", action="store_true", help="Disable persistent Node worker (saves ~140MB RAM)")
     ap.add_argument("--ytm-cookie", default="", help="YouTube Music browser cookie for authenticated access")
-    ap.add_argument("--bind",       default="0.0.0.0", help="Address to listen on (default: all interfaces)")
+    ap.add_argument("--bind",       default="127.0.0.1", help="Address to listen on (default: localhost only; LMS reaches the proxy via loopback)")
     args = ap.parse_args()
     # Apply path overrides before run()
     if args.ytdlp and os.path.isfile(args.ytdlp):
