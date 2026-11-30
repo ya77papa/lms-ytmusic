@@ -4,14 +4,14 @@
     <title lang="EN">YouTube Music for LMS (ya77papa fork)</title>
   </details>
   <plugins>
-    <plugin name="YouTubeMusic" version="1.5.2.1" minTarget="9.0" maxTarget="*">
+    <plugin name="YouTubeMusic" version="1.5.2.2" minTarget="9.0" maxTarget="*">
       <title lang="EN">YouTube Music</title>
       <desc lang="EN">Browse, search, and stream YouTube Music to your Squeezebox players. Fork of schmij97/lms-ytmusic.</desc>
-      <changes lang="EN">Fix radio not restarting for 5 min / getting stuck after an empty radio response; fix prefetch and urgent download corrupting the same file (tracks skipping at 0:00-0:01); proxy listens on localhost only.</changes>
+      <changes lang="EN">Faster track start: yt-dlp runs as a Python package with a warm in-process instance (auto-migrated on Linux); requested track no longer waits behind background prefetches. Includes 1.5.2.1 radio and skipping fixes.</changes>
       <creator>schmij97, ya77papa</creator>
       <category>musicservices</category>
-      <url>https://raw.githubusercontent.com/ya77papa/lms-ytmusic/main/releases/YouTubeMusic-1.5.2.1.zip</url>
-      <sha>7a2185549a9f1e5e7e352e4a8c443a0b6f8fe182</sha>
+      <url>https://raw.githubusercontent.com/ya77papa/lms-ytmusic/main/releases/YouTubeMusic-1.5.2.2.zip</url>
+      <sha>19a438dc1be02f9aee4a964e03b01cbd4301637a</sha>
     </plugin>
   </plugins>
 </extensions>

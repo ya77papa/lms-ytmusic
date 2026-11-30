@@ -1,14 +1,12 @@
 # YouTube Music for Lyrion Music Server (LMS)
 
-> **ya77papa fork.** Install by adding this repository URL in LMS → Settings → Plugins → Additional Repositories:
+> **This is the [ya77papa](https://github.com/ya77papa) fork** of
+> [schmij97/lms-ytmusic](https://github.com/schmij97/lms-ytmusic).
+> To use it, remove the schmij97 repository URL in **LMS → Settings → Plugins →
+> Additional Repositories** and add:
 > `https://raw.githubusercontent.com/ya77papa/lms-ytmusic/main/repo.xml`
-> (remove the upstream schmij97 repository URL first).
->
-> Changes vs upstream 1.5.2 — **1.5.2.1**:
-> - Radio: no more 5-minute lock after a radio start; the flag no longer gets stuck when YouTube returns no radio tracks.
-> - Streaming: the background prefetch and the "urgent" download can no longer write the same `.part` file at once (caused tracks to jump 0:00 → 0:01 and skip).
-> - The local proxy listens on 127.0.0.1 only.
-
+> Your plugin settings (cookie, codec) are kept when switching. See
+> [Fork changelog](#fork-changelog) for what differs from upstream.
 
 Browse, search, and stream YouTube Music to your Squeezebox players through
 Lyrion Music Server (formerly Logitech Media Server).
@@ -130,7 +128,7 @@ The update button in **Settings → Advanced → YouTube Music** also supports p
 
 ## Quick Setup (no command line needed)
 
-Once the plugin is installed via the repo URL below, go to **Settings → Advanced → YouTube Music** and click **Download yt-dlp**. This automatically downloads the correct yt-dlp binary for your platform directly into the plugin directory — no sudo required, no PATH issues.
+Once the plugin is installed via the repo URL below, go to **Settings → Advanced → YouTube Music** and click **Download yt-dlp**. This automatically downloads the correct yt-dlp build for your platform directly into the plugin directory — no sudo required, no PATH issues. On Linux with Python 3.10+ (this fork) it installs the yt-dlp Python package rather than the standalone binary, so the proxy can keep one warm in-process yt-dlp instance; existing binary installs are switched over automatically on the next LMS restart.
 
 Use the **Update yt-dlp** button in the same location to keep it current as YouTube changes its systems.
 
@@ -288,3 +286,33 @@ GPL-2.0, consistent with the LMS plugin ecosystem.
   local proxy pattern reference
 - [OuterTune/OuterTune](https://github.com/OuterTune/OuterTune) —
   InnerTube API research
+
+## Fork changelog
+
+### 1.5.2.2 — faster track start
+- **Linux: yt-dlp is installed as a Python package instead of the standalone
+  binary** (Python 3.10+). The standalone PyInstaller binary unpacks ~40 MB on
+  every call and cannot be used by the persistent in-process YoutubeDL that
+  ytmproxy already supports, so every track that was not prefetched took
+  ~10–11 s to produce its first byte. With the package, stream URLs are
+  extracted by one warm YoutubeDL instance plus the persistent Node worker.
+  Existing installs are migrated automatically when the proxy starts; the
+  **Update yt-dlp** button keeps working (it re-downloads the wheel).
+- **The track LMS is waiting for no longer queues behind background
+  prefetches.** If no download of the requested track is running after 0.5 s
+  (previously 5 s), an urgent download starts immediately.
+
+### 1.5.2.1 — radio and skipping fixes
+- **Radio:** starting radio no longer locks the player for 5 minutes, so
+  playing a new track always builds a fresh radio queue. Duplicate requests
+  for the same seed track are ignored for 60 s only. The flag is also cleared
+  when YouTube returns no radio tracks (previously radio could stop working
+  until LMS was restarted).
+- **Skipping at 0:00 → 0:01:** the background prefetch and the "urgent"
+  download could both write the same `.part` file; the second one truncated
+  it, LMS got a broken stream and skipped the track. Only one download per
+  track can run now.
+- **Security:** the local proxy listens on `127.0.0.1` only (LMS reaches it
+  over loopback; it previously listened on all interfaces without
+  authentication).
+

@@ -1760,7 +1760,13 @@ def _platform_ytdlp_asset():
         return "yt-dlp.exe", False
     if system == "darwin":
         return "yt-dlp_macos.zip", True  # onedir version avoids Gatekeeper rescan on every run
-    # Linux
+    # Linux: prefer the pure-Python wheel when the running Python can import it.
+    # The standalone PyInstaller binaries unpack ~40MB on every call and cannot
+    # be used by the persistent in-process YoutubeDL, which made every
+    # uncached track take ~10s to start. With the wheel, extraction reuses one
+    # warm YoutubeDL instance and the persistent Node worker.
+    if sys.version_info >= (3, 10):
+        return None, False
     if machine in ("aarch64", "arm64"):
         return "yt-dlp_linux_aarch64", False
     if machine == "armv7l":
@@ -1811,8 +1817,16 @@ def download_ytdlp():
                 wheel_data = resp.read()
             import zipfile, io
             ytdlp_pkg = os.path.join(BIN_DIR, "yt_dlp")
+            # Start from a clean package dir so files removed upstream don't linger
+            shutil.rmtree(ytdlp_pkg, ignore_errors=True)
+            for _n in os.listdir(BIN_DIR):
+                if _n.startswith("yt_dlp-") and _n.endswith(".dist-info"):
+                    shutil.rmtree(os.path.join(BIN_DIR, _n), ignore_errors=True)
             with zipfile.ZipFile(io.BytesIO(wheel_data)) as zf:
                 zf.extractall(BIN_DIR)
+            # The wrapper replaces a previous standalone binary (or a symlink to one)
+            if os.path.lexists(wrapper):
+                os.remove(wrapper)
             # Create wrapper script
             with open(wrapper, "w") as f:
                 f.write(f"#!/bin/sh\nPYTHONPATH={BIN_DIR}:$PYTHONPATH exec {sys.executable} -m yt_dlp \"$@\"\n")
@@ -2912,11 +2926,12 @@ class _Handler(BaseHTTPRequestHandler):
                         break
                     if os.path.exists(tmp_path) and os.path.getsize(tmp_path) > 0:
                         break
-                    # If no bytes after 5s the prefetch is likely semaphore-blocked;
-                    # start an urgent download that bypasses the semaphore so LMS
-                    # doesn't have to wait for an unrelated background prefetch to finish.
-                    if not urgent_triggered and time.time() > first_byte_deadline - 55:
-                        logging.warning("URGENT_STREAM %s triggering after 5s wait", vid)
+                    # LMS is waiting for THIS track: if no download for it is
+                    # running yet (e.g. queued behind background prefetches),
+                    # start one at once. _urgent_stream_worker skips itself if
+                    # the normal prefetch is already downloading this track.
+                    if not urgent_triggered and time.time() > first_byte_deadline - 59.5:
+                        logging.warning("URGENT_STREAM %s triggering after 0.5s wait", vid)
                         urgent_triggered = True
                         threading.Thread(
                             target=_urgent_stream_worker, args=(vid,), daemon=True
@@ -3028,8 +3043,14 @@ def run(port=9876, log_level="INFO", codec="auto", log_file="", no_node_worker=F
         force=True,
     )
     logging.info("ytmproxy log file: %s", log_file)
-    # Auto-download yt-dlp on first startup if not already installed
-    if not _find_ytdlp():
+    # Auto-download yt-dlp on first startup if not already installed, and
+    # migrate standalone-binary installs to the Python package where the
+    # platform prefers it (see _platform_ytdlp_asset).
+    _want_pkg = (os.name != "nt" and _platform_ytdlp_asset()[0] is None
+                 and not os.path.isdir(os.path.join(BIN_DIR, "yt_dlp")))
+    if _want_pkg:
+        logging.warning("Switching yt-dlp to the Python package for faster track starts")
+    if not _find_ytdlp() or _want_pkg:
         logging.info("yt-dlp not found — attempting auto-download")
         try:
             ok, msg = download_ytdlp()
